@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .container {
+            background-color: #f4f4f4;
+            border-radius: 5px;
+            padding: 30px;
+        }
+        .header {
+            background-color: #2196F3;
+            color: white;
+            padding: 20px;
+            text-align: center;
+            border-radius: 5px 5px 0 0;
+        }
+        .content {
+            background-color: white;
+            padding: 30px;
+            border-radius: 0 0 5px 5px;
+        }
+        .button {
+            display: inline-block;
+            padding: 12px 30px;
+            background-color: #2196F3;
+            color: white !important;
+            text-decoration: none;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .feature-list {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎉 Welcome to {{ app_name }}!</h1>
+        </div>
+        <div class="content">
+            <h2>Your Account is Ready!</h2>
+            <p>Hello {{ username }},</p>
+            <p>Congratulations! Your account has been successfully created and verified. We're excited to have you on board!</p>
+
+            <div class="feature-list">
+                <h3>What's Next?</h3>
+                <ul>
+                    <li>📝 Create professional quotes in minutes</li>
+                    <li>🎨 Customize templates to match your brand</li>
+                    <li>📊 Track quote status and analytics</li>
+                    <li>💼 Manage your business profile</li>
+                </ul>
+            </div>
+
+            <div style="text-align: center;">
+                <a href="{{ login_url }}" class="button">Get Started</a>
+            </div>
+
+            <p>If you have any questions or need assistance, don't hesitate to reach out to our support team.</p>
+
+            <p>Best regards,<br>The {{ app_name }} Team</p>
+        </div>
+        <div class="footer">
+            <p>© 2024 {{ app_name }}. All rights reserved.</p>
+        </div>
+    </div>
+</body>
+</html>

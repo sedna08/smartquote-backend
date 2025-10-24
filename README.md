@@ -11,7 +11,12 @@ FastAPI backend for SmartQuote - Professional Quote Management System
 - **Authentication**: JWT (PyJWT)
 - **Password Hashing**: bcrypt
 - **Migrations**: Alembic
+- **Email**: FastAPI-Mail
+- **Rate Limiting**: SlowAPI
 - **Logging**: Python logging with rotation
+- **Testing**: Pytest with coverage
+- **Code Quality**: Black, Flake8, isort, mypy
+- **Security**: Bandit, pre-commit hooks
 - **Development**: Docker Compose
 
 ## Prerequisites
@@ -27,41 +32,36 @@ FastAPI backend for SmartQuote - Professional Quote Management System
 ```bash
 git clone <your-repo-url>
 cd smartquote-backend
+
+# Create virtual environment
 python -m venv venv
 venv\Scripts\activate  # Windows
 # source venv/bin/activate  # Mac/Linux
+
+# Install dependencies
 pip install -r requirements.txt
+
+# Run setup script (creates .env, installs pre-commit hooks)
+python setup.py
 ```
 
-### 2. Environment Configuration
+### 2. Configure Environment
 
-Create `.env` file:
+The setup script creates a `.env` file. Update these important settings:
 
-```bash
-# Application Settings
-APP_NAME=SmartQuote API
-ENVIRONMENT=development
-DEBUG=True
+```env
+# Generate secure key with: python -c "import secrets; print(secrets.token_urlsafe(32))"
+SECRET_KEY=your-generated-secret-key
 
-# Database Settings (Docker PostgreSQL)
-DATABASE_URL=postgresql://smartquote_user:smartquote_password@localhost:5432/smartquote_db
-
-# Security Settings
-SECRET_KEY=your-super-secret-key-change-in-production-min-32-chars
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=30
-
-# CORS Settings
-FRONTEND_URL=http://localhost:3000
-
-# Logging Settings
-LOG_LEVEL=INFO
+# Email settings (required for email verification)
+MAIL_USERNAME=your-email@gmail.com
+MAIL_PASSWORD=your-app-password
 ```
 
-Generate a secure SECRET_KEY:
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(32))"
-```
+**Email Setup (Gmail):**
+1. Enable 2-Factor Authentication
+2. Generate App Password: https://myaccount.google.com/apppasswords
+3. Use the 16-character password in `MAIL_PASSWORD`
 
 ### 3. Start Database
 
@@ -77,24 +77,31 @@ docker-compose up -d postgres
 
 ```bash
 # Create initial migration
-alembic revision --autogenerate -m "Initial migration"
+make migration-create
 
 # Apply migrations
-alembic upgrade head
-
-# Or using Make
-make migration-create
 make migration-upgrade
 ```
 
-### 5. Start Application
+### 5. Run Tests
 
 ```bash
-# Using Make
+# Run all tests
+make test
+
+# Run with coverage
+make test-cov
+```
+
+### 6. Start Application
+
+```bash
 make run
 
-# Or directly
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+# Application will be available at:
+# - API: http://localhost:8000
+# - Docs: http://localhost:8000/api/docs
+# - ReDoc: http://localhost:8000/api/redoc
 ```
 
 ## Development Tools
@@ -132,9 +139,18 @@ make migration-create   # Create new migration
 make migration-upgrade  # Apply migrations
 make migration-downgrade # Rollback last migration
 
-# Application
+# Development
 make run                # Run development server
-make test               # Run tests
+make format             # Format code (Black + isort)
+make lint               # Run linters (Flake8 + mypy)
+make security           # Run security checks (Bandit)
+
+# Testing
+make test               # Run all tests
+make test-cov           # Run tests with coverage
+make test-watch         # Run tests in watch mode
+
+# Cleanup
 make clean              # Remove containers and volumes
 ```
 
@@ -188,7 +204,7 @@ Logs include:
 
 ### Authentication
 
-**Register User**
+#### Register User (Rate Limited: 5/minute)
 ```bash
 POST /api/auth/register
 Content-Type: application/json
@@ -197,17 +213,43 @@ Content-Type: application/json
   "email": "user@example.com",
   "password": "SecurePass123!"
 }
+
+# Response: User object + verification email sent
 ```
 
-**Login**
+#### Verify Email
+```bash
+POST /api/auth/verify-email
+Content-Type: application/json
+
+{
+  "token": "verification-token-from-email"
+}
+
+# Response: Email verified + welcome email sent
+```
+
+#### Resend Verification Email (Rate Limited: 3/hour)
+```bash
+POST /api/auth/resend-verification
+Content-Type: application/json
+
+{
+  "email": "user@example.com"
+}
+```
+
+#### Login (Rate Limited: 10/minute)
 ```bash
 POST /api/auth/login
 Content-Type: application/x-www-form-urlencoded
 
 username=user@example.com&password=SecurePass123!
+
+# Note: Email must be verified to login
 ```
 
-**Password Reset Request**
+#### Password Reset Request (Rate Limited: 3/hour)
 ```bash
 POST /api/auth/password-reset-request
 Content-Type: application/json
@@ -215,6 +257,8 @@ Content-Type: application/json
 {
   "email": "user@example.com"
 }
+
+# Response: Password reset email sent (if email exists)
 ```
 
 **Reset Password**
@@ -266,6 +310,8 @@ Content-Type: application/json
 - ✅ JWT authentication with secure tokens
 - ✅ Password hashing with bcrypt
 - ✅ Password strength validation (uppercase, lowercase, digit, special char)
+- ✅ Email verification for new accounts
+- ✅ Rate limiting on authentication endpoints
 - ✅ Current password verification for changes
 - ✅ Email uniqueness validation
 - ✅ Account soft deletion (deactivation)
@@ -273,6 +319,8 @@ Content-Type: application/json
 - ✅ Comprehensive audit logging
 - ✅ CORS configuration
 - ✅ SQL injection protection via SQLAlchemy ORM
+- ✅ Pre-commit security scanning with Bandit
+- ✅ Secret detection in code
 
 ## Database Schema
 
@@ -280,11 +328,13 @@ Content-Type: application/json
 ```python
 class User(Base):
     __tablename__ = "users"
-    
+
     id: int                    # Primary key
     email: str                 # Unique, indexed
     hashed_password: str       # bcrypt hashed
     is_active: bool           # Soft delete flag
+    is_verified: bool         # Email verification status
+    verification_token: str   # Email verification token
     created_at: datetime      # Auto-generated
     updated_at: datetime      # Auto-updated
 ```
@@ -319,14 +369,25 @@ class User(Base):
 
 ```bash
 # Run all tests
-pytest
+make test
 
-# Run with coverage
-pytest --cov=app tests/
+# Run with coverage report
+make test-cov
 
 # Run specific test file
 pytest tests/test_auth.py -v
+
+# Run in watch mode (runs tests on file changes)
+make test-watch
 ```
+
+### Test Coverage
+- ✅ Unit tests for security functions
+- ✅ Integration tests for all API endpoints
+- ✅ Authentication flow tests
+- ✅ Email verification tests
+- ✅ Password reset tests
+- ✅ Rate limiting tests
 
 ## Troubleshooting
 
@@ -356,14 +417,35 @@ lsof -i :5432  # Mac/Linux
 
 ## Next Steps
 
-- [ ] Add email verification for registration
+- [x] Add email verification for registration
+- [x] Add rate limiting
+- [x] Set up automated testing (pytest)
+- [x] Add pre-commit hooks
+- [x] Add security scanning (Bandit)
 - [ ] Implement refresh tokens
-- [ ] Add rate limiting
-- [ ] Set up automated testing (pytest)
 - [ ] Add business profile models
 - [ ] Add quote management system
 - [ ] Implement PDF generation
 - [ ] Set up CI/CD pipeline
+- [ ] Add API documentation examples
+- [ ] Implement WebSocket support for real-time updates
+
+## Additional Documentation
+
+- [DEVELOPMENT.md](DEVELOPMENT.md) - Detailed development guide
+- [API Documentation](http://localhost:8000/api/docs) - Interactive API docs (when running)
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Run tests: `make test`
+5. Run security checks: `make security`
+6. Format code: `make format`
+7. Commit changes (pre-commit hooks will run automatically)
+8. Push to your fork
+9. Create a Pull Request
 
 ## License
 
