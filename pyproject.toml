@@ -36,7 +36,7 @@ ignore_missing_imports = true
 plugins = ["pydantic.mypy"]
 
 [tool.bandit]
-exclude_dirs = ["tests", "venv", "env", ".smartquote"]
+exclude_dirs = ["tests", "venv", "env", ".smartquote", ".mypy_cache", ".vscode", "init-db"]
 tests = ["B201", "B301"]
 skips = ["B101", "B601"]
 

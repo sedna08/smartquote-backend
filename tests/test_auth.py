@@ -124,13 +124,13 @@ class TestPasswordReset:
         assert response.status_code == status.HTTP_200_OK
         assert "reset link" in response.json()["message"].lower()
 
-    def test_reset_password_with_valid_token(self, client, test_user_data):
+    def test_reset_password_with_valid_token(self, client, test_user, test_user_data):
         """Test resetting password with a valid token."""
         from datetime import timedelta
 
         from app.core.security import create_access_token
 
-        # Create a password reset token
+        # Create a password reset token for the existing test user
         token = create_access_token(
             {"sub": test_user_data["email"], "type": "reset"},
             expires_delta=timedelta(hours=1),

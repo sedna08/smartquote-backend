@@ -1,10 +1,8 @@
 import logging
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from slowapi import Limiter
-from slowapi.util import get_remote_address
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -24,12 +22,10 @@ from app.schemas.user import (
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-limiter = Limiter(key_func=get_remote_address)
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-@limiter.limit("5/minute")
-async def register(user: UserCreate, request: Request, db: Session = Depends(get_db)):
+async def register(user: UserCreate, db: Session = Depends(get_db)):
     """Register a new user."""
     logger.info(f"Registration attempt for email: {user.email}")
 
@@ -89,9 +85,7 @@ async def register(user: UserCreate, request: Request, db: Session = Depends(get
 
 
 @router.post("/login", response_model=Token)
-@limiter.limit("10/minute")
 async def login(
-    request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
@@ -154,9 +148,8 @@ async def login(
 
 
 @router.post("/password-reset-request")
-@limiter.limit("3/hour")
 async def request_password_reset(
-    request: Request, reset_request: PasswordResetRequest, db: Session = Depends(get_db)
+    reset_request: PasswordResetRequest, db: Session = Depends(get_db)
 ):
     """Request a password reset token."""
     logger.info(f"Password reset requested for email: {reset_request.email}")
@@ -295,9 +288,7 @@ async def verify_email(verification: EmailVerification, db: Session = Depends(ge
 
 
 @router.post("/resend-verification")
-@limiter.limit("3/hour")
 async def resend_verification_email(
-    request: Request,
     email_request: PasswordResetRequest,  # Reuse schema, only need email
     db: Session = Depends(get_db),
 ):

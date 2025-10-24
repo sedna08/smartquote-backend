@@ -12,7 +12,7 @@ class TestPasswordHashing:
 
     def test_hash_password(self):
         """Test password hashing."""
-        password = "TestPassword123!"
+        password = "TestPass123!"
         hashed = get_password_hash(password)
 
         assert hashed != password
@@ -20,22 +20,22 @@ class TestPasswordHashing:
 
     def test_verify_correct_password(self):
         """Test verifying correct password."""
-        password = "TestPassword123!"
+        password = "TestPass123!"
         hashed = get_password_hash(password)
 
         assert verify_password(password, hashed) is True
 
     def test_verify_incorrect_password(self):
         """Test verifying incorrect password."""
-        password = "TestPassword123!"
-        wrong_password = "WrongPassword456!"
+        password = "TestPass123!"
+        wrong_password = "WrongPass456!"
         hashed = get_password_hash(password)
 
         assert verify_password(wrong_password, hashed) is False
 
     def test_different_hashes_for_same_password(self):
         """Test that same password produces different hashes (salt)."""
-        password = "TestPassword123!"
+        password = "TestPass123!"
         hash1 = get_password_hash(password)
         hash2 = get_password_hash(password)
 

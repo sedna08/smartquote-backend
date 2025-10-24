@@ -1,6 +1,7 @@
 import logging
 import time
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -24,6 +25,52 @@ logger = logging.getLogger(__name__)
 # Initialize rate limiter
 limiter = Limiter(key_func=get_remote_address)
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Lifespan context manager for startup and shutdown events."""
+    # Startup
+    logger.info("=" * 50)
+    logger.info("SmartQuote API starting up...")
+    logger.info(f"Environment: {settings.ENVIRONMENT}")
+    logger.info(
+        f"Database URL: {settings.DATABASE_URL.split('@')[-1] if '@' in settings.DATABASE_URL else 'local'}"
+    )
+
+    try:
+        # Test database connection
+        db = next(get_db())
+        db.execute(text("SELECT 1"))
+        logger.info("Database connection successful")
+
+        # Create tables if they don't exist
+        Base.metadata.create_all(bind=engine)
+        logger.info("Database tables verified/created")
+
+    except Exception as e:
+        logger.error(f"Startup error: {str(e)}")
+        raise
+
+    logger.info("SmartQuote API startup complete")
+    logger.info("=" * 50)
+
+    yield
+
+    # Shutdown
+    logger.info("=" * 50)
+    logger.info("SmartQuote API shutting down...")
+
+    try:
+        # Close database connections
+        engine.dispose()
+        logger.info("Database connections closed")
+    except Exception as e:
+        logger.error(f"Shutdown error: {str(e)}")
+
+    logger.info("SmartQuote API shutdown complete")
+    logger.info("=" * 50)
+
+
 # Create FastAPI app
 app = FastAPI(
     title="SmartQuote API",
@@ -32,6 +79,7 @@ app = FastAPI(
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     openapi_url="/api/openapi.json",
+    lifespan=lifespan,
 )
 
 # Add rate limiter to app state
@@ -138,52 +186,6 @@ async def general_exception_handler(request: Request, exc: Exception):
         content={"detail": "An unexpected error occurred", "request_id": request_id},
         headers={"X-Request-ID": request_id},
     )
-
-
-# Startup and shutdown events
-@app.on_event("startup")
-async def startup_event():
-    """Run on application startup."""
-    logger.info("=" * 50)
-    logger.info("SmartQuote API starting up...")
-    logger.info(f"Environment: {settings.ENVIRONMENT}")
-    logger.info(
-        f"Database URL: {settings.DATABASE_URL.split('@')[-1] if '@' in settings.DATABASE_URL else 'local'}"
-    )
-
-    try:
-        # Test database connection
-        db = next(get_db())
-        db.execute(text("SELECT 1"))
-        logger.info("Database connection successful")
-
-        # Create tables if they don't exist
-        Base.metadata.create_all(bind=engine)
-        logger.info("Database tables verified/created")
-
-    except Exception as e:
-        logger.error(f"Startup error: {str(e)}")
-        raise
-
-    logger.info("SmartQuote API startup complete")
-    logger.info("=" * 50)
-
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    """Run on application shutdown."""
-    logger.info("=" * 50)
-    logger.info("SmartQuote API shutting down...")
-
-    try:
-        # Close database connections
-        engine.dispose()
-        logger.info("Database connections closed")
-    except Exception as e:
-        logger.error(f"Shutdown error: {str(e)}")
-
-    logger.info("SmartQuote API shutdown complete")
-    logger.info("=" * 50)
 
 
 # Include routers
